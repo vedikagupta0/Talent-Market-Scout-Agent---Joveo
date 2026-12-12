@@ -27,6 +27,8 @@ def _load_streamlit_secrets() -> None:
 
 _load_streamlit_secrets()
 
+import logging  # noqa: E402
+
 import altair as alt  # noqa: E402
 import pandas as pd  # noqa: E402
 
@@ -35,6 +37,8 @@ from agent.config import get_settings  # noqa: E402
 from agent.progress import describe_update  # noqa: E402
 from agent.runner import Runner, RunTimeout, Step  # noqa: E402
 from agent.tools import set_clients_factory  # noqa: E402
+
+log = logging.getLogger("talent_market_scout.app")
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="📋", layout="wide")
 
@@ -150,8 +154,10 @@ def drive(action, label: str) -> None:
             st.error(f"{exc}. Try fewer postings in the sidebar.")
             return
         except Exception as exc:  # noqa: BLE001  show any failure instead of a stack trace
+            log.exception("run failed")
             status.update(label="Something went wrong", state="error")
-            st.error(f"The run stopped unexpectedly: {exc}")
+            ss.last_error = f"The run stopped unexpectedly: {type(exc).__name__}: {exc}"
+            st.error(ss.last_error)
             return
         done = {"paused": "Waiting for your input", "done": "Brief ready", "failed": "Stopped"}
         status.update(
@@ -180,6 +186,7 @@ def start(request: str, approve: bool) -> None:
 
 
 def resume(value) -> None:
+    st.session_state.pop("last_error", None)
     runner = get_runner()
     thread_id = _state().step.thread_id
     drive(
@@ -291,9 +298,13 @@ def _pay_chart(salary) -> alt.Chart:
             }
         ]
     )
-    axis = alt.Axis(title=f"Annual pay ({salary.currency})", format="~s")
+    axis = alt.Axis(title=f"Annual pay ({salary.currency})", format="~s", tickCount=5)
+    pad = (salary.high - salary.low) * 0.08 or salary.median * 0.1
+    scale = alt.Scale(domain=[max(0, salary.low - pad), salary.high + pad], nice=False)
     base = alt.Chart(rows).encode(y=alt.Y("y:N", title=None))
-    whisker = base.mark_rule(color="#9CA3AF").encode(x=alt.X("low:Q", axis=axis), x2="high:Q")
+    whisker = base.mark_rule(color="#9CA3AF").encode(
+        x=alt.X("low:Q", axis=axis, scale=scale), x2="high:Q"
+    )
     box = base.mark_bar(size=26, color="#C9D6F2").encode(x="p25:Q", x2="p75:Q")
     median = base.mark_tick(color="#1B2A41", thickness=3, size=30).encode(x="median:Q")
     return (whisker + box + median).properties(height=110)
@@ -472,7 +483,7 @@ def brief_view(state: dict) -> None:
             f"Data source: {notes.data_source}."
         )
 
-    d1, d2, _ = st.columns([1, 1, 4])
+    d1, d2, _ = st.columns([1, 1, 1])
     d1.download_button(
         "Download JSON",
         brief.model_dump_json(indent=2),
@@ -515,6 +526,8 @@ def main() -> None:
             st.rerun()
     else:
         brief_view(step.state)
+    if ss.get("last_error") and step is not None and step.status == "paused":
+        st.error(ss.last_error)
     if ss.log:
         with st.expander("Agent steps"):
             for line in ss.log:

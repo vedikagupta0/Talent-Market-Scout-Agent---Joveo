@@ -1,0 +1,46 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	intake(intake)
+	clarify(clarify)
+	plan(plan)
+	approve_plan(approve_plan)
+	start_fetch(start_fetch)
+	fetch_agent(fetch_agent)
+	tools(tools<hr/><small><em>__tools = search_job_postings, search_company_boards</em></small>)
+	screen(screen)
+	broaden(broaden)
+	analyse_batch(analyse_batch)
+	aggregate(aggregate)
+	write_brief(write_brief)
+	render(render)
+	remember(remember)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> intake;
+	aggregate --> write_brief;
+	analyse_batch --> aggregate;
+	approve_plan -. &nbsp;end&nbsp; .-> __end__;
+	approve_plan -. &nbsp;fetch&nbsp; .-> start_fetch;
+	broaden --> start_fetch;
+	clarify --> intake;
+	fetch_agent -.-> screen;
+	fetch_agent -.-> tools;
+	intake -. &nbsp;end&nbsp; .-> __end__;
+	intake -.-> clarify;
+	intake -.-> plan;
+	plan --> approve_plan;
+	render --> remember;
+	screen -.-> aggregate;
+	screen -.-> analyse_batch;
+	screen -.-> broaden;
+	start_fetch --> fetch_agent;
+	tools --> fetch_agent;
+	write_brief --> render;
+	remember --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

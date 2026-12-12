@@ -26,9 +26,10 @@ def describe_update(node: str, update: dict[str, Any]) -> str:
     detail = ""
     if node == "intake":
         req = update.get("request")
-        if req is not None:
-            detail = f"{req.role or '?'} in {req.location or '?'}"
-            detail += "" if update.get("is_clear") else ", needs clarification"
+        if req is not None and update.get("is_clear"):
+            detail = f"{req.role} in {req.location}"
+        elif req is not None:
+            detail = "needs clarification"
     elif node == "screen":
         detail = (update.get("search_windows") or [""])[-1]
     elif node in ("plan", "broaden") and update.get("search_plan") is not None:

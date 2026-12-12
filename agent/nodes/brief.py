@@ -173,7 +173,12 @@ def write_brief_node(
         outlook=HiringOutlook(label=label, reason=narrative.outlook_reason),
         run_notes=RunNotes(
             data_source="offline (synthetic test data)" if get_settings().offline else "live",
-            questions_and_answers=state.get("clarifications", []),
+            # Plain dicts: robust to state objects created by an earlier copy of the class,
+            # for example after a dev server reloads modules mid run.
+            questions_and_answers=[
+                qa.model_dump() if hasattr(qa, "model_dump") else qa
+                for qa in state.get("clarifications", [])
+            ],
             postings_fetched=stats.postings_fetched,
             postings_analysed=stats.postings_analysed,
             fetch_attempts=state.get("fetch_attempts", 0),
