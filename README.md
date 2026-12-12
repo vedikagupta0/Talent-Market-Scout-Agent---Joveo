@@ -4,12 +4,6 @@ A LangGraph agent that turns a hiring request such as *"Data Analyst, Bangalore"
 
 ![Market brief in the web app](docs/images/brief.png)
 
-| | |
-| --- | --- |
-| ![Clarifying questions for "Engineer, Texas"](docs/images/clarify.png) | ![Search plan review](docs/images/plan.png) |
-| ![Skills and pay](docs/images/skills_pay.png) | ![Evidence table](docs/images/evidence.png) |
-| ![Settings: plan review, posting limit, live or offline data, memory](docs/images/settings.png) | |
-
 ## What it does
 
 1. **Reads the request** and decides whether it is clear. "Engineer" or "Texas" are not, so the graph **pauses** and asks 1 to 3 targeted questions, then resumes from the same point with the answers.
@@ -20,6 +14,10 @@ A LangGraph agent that turns a hiring request such as *"Data Analyst, Bangalore"
 6. **Computes every figure in Python**: relevant postings, recency, top employers, pay median and middle 50% (converted to annual, in one currency), skills counted once per posting with spelling variants merged.
 7. **Writes the brief** as Pydantic models, rendered to JSON and Markdown. A number check rejects any number in the prose that is not in the computed facts.
 8. **Remembers** the user's usual country and currency, and compares each brief with their previous one for the same role and place.
+
+When the request is vague, the run pauses and asks before searching:
+
+![Clarifying questions for "Engineer, Texas"](docs/images/clarify.png)
 
 ## Architecture
 
