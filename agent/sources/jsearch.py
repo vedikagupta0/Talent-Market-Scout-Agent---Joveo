@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 
 from agent.schemas import Posting
-from agent.sources.base import SearchResult
+from agent.sources.base import SearchResult, rebase_dates
 from agent.sources.budget import CreditBudget
 from agent.sources.cache import DiskCache
 from agent.sources.errors import SourceAuthError, SourceUnavailable
@@ -209,6 +209,7 @@ class JSearchClient:
             if path.exists():
                 payload = json.loads(path.read_text(encoding="utf-8"))
                 result = self._to_result(payload, query=query, country=country, credits=0)
+                rebase_dates(result.postings)
                 result.notes.append(f"offline fixture {path.name}")
                 return result
         return SearchResult(source=SOURCE, query=query, notes=["offline: no fixture matched"])

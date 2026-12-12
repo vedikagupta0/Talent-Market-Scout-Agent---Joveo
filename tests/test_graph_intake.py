@@ -3,7 +3,8 @@ import pytest
 from agent.llm.errors import AllModelsFailed
 from agent.llm.pool import set_pool_factory
 from agent.runner import Runner
-from tests.fakes import FakePool
+from agent.tools import set_clients_factory
+from tests.fakes import FakePool, install_fake_clients
 
 CLEAR = {
     "request": {"role": "Data Analyst", "location": "Bangalore", "country": "in"},
@@ -33,8 +34,10 @@ PLAN = {
 def fake(request):
     pool = FakePool()
     set_pool_factory(lambda: pool)
+    install_fake_clients()  # no tool calls scripted: the fetch agent falls back to direct search
     yield pool
     set_pool_factory(None)
+    set_clients_factory(None)
 
 
 def test_clear_request_skips_the_pause(fake):

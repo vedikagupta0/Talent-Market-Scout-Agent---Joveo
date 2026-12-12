@@ -21,7 +21,7 @@ import httpx
 import yaml
 
 from agent.schemas import Posting
-from agent.sources.base import SearchResult
+from agent.sources.base import SearchResult, rebase_dates
 from agent.sources.cache import DiskCache
 from agent.sources.errors import SourceError, SourceNotFound
 from agent.sources.geo import currency_for, is_country_level, location_names
@@ -310,26 +310,29 @@ class CompanyBoardsClient:
             result.notes.append(f"no company boards configured for country '{country}'")
             return result
 
-        cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
-        scanned = 0
+        now = now or datetime.now(timezone.utc)
+        cutoff = now - timedelta(days=days)
+        fetched: list[Posting] = []
         with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
             for board, payload, error in pool.map(self._fetch, boards):
                 if error:
                     result.notes.append(error)
-                    continue
-                if payload is None:
-                    continue
-                for posting in normalise_board_payload(payload, board):
-                    scanned += 1
-                    if not title_matches(posting.title, titles):
-                        continue
-                    if not location_matches(posting, location, country):
-                        continue
-                    if posting.created and posting.created < cutoff:
-                        continue
-                    if posting.currency is None and posting.salary_min:
-                        posting.currency = currency_for(country)
-                    posting.source_query = query
-                    result.postings.append(posting)
+                elif payload is not None:
+                    fetched.extend(normalise_board_payload(payload, board))
+        if self.offline:
+            rebase_dates(fetched, now)  # one shift for all boards keeps their relative ages
+
+        for posting in fetched:
+            if not title_matches(posting.title, titles):
+                continue
+            if not location_matches(posting, location, country):
+                continue
+            if posting.created and posting.created < cutoff:
+                continue
+            if posting.currency is None and posting.salary_min:
+                posting.currency = currency_for(country)
+            posting.source_query = query
+            result.postings.append(posting)
+        scanned = len(fetched)
         result.notes.insert(0, f"scanned {scanned} openings on {len(boards)} company boards")
         return result

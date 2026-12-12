@@ -9,7 +9,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 from typing import Any
@@ -30,7 +29,15 @@ def _on_update(node: str, update: dict[str, Any]) -> None:
         req = update.get("request")
         if req is not None:
             detail = f"role={req.role!r} location={req.location!r} clear={update.get('is_clear')}"
-    elif node == "plan" and update.get("search_plan") is not None:
+    elif node == "screen":
+        detail = (update.get("search_windows") or [""])[-1]
+    elif node == "tools":
+        detail = "; ".join(
+            m.content.splitlines()[0] + " -> " + m.content.splitlines()[1]
+            for m in update.get("messages", [])
+            if "\n" in m.content
+        )
+    elif node in ("plan", "broaden") and update.get("search_plan") is not None:
         plan = update["search_plan"]
         detail = f"titles={plan.title_variants} days={plan.max_days_old}"
     print(f"  [{node}] {detail}".rstrip())
@@ -92,9 +99,15 @@ def main(argv: list[str] | None = None) -> int:
     if step.status == "failed":
         print(f"\nStopped: {step.error}")
         return 1
-    plan = step.state.get("search_plan")
-    print("\nRun finished. Approved plan:")
-    print(json.dumps(plan.model_dump(mode="json") if plan else {}, indent=2))
+    state = step.state
+    print(
+        f"\nRun finished: {len(state.get('candidate_ids', []))} postings ready for analysis "
+        f"after {state.get('fetch_attempts', 0)} search pass(es)."
+    )
+    for line in state.get("search_windows", []):
+        print(f"  {line}")
+    for error in state.get("errors", []):
+        print(f"  error: {error}")
     if step.state.get("assumptions"):
         print("Assumptions: " + "; ".join(step.state["assumptions"]))
     return 0

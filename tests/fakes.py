@@ -36,3 +36,57 @@ class FakePool:
         if isinstance(item, BaseException):
             raise item
         return item, "fake"
+
+
+class FakeJSearch:
+    """Returns `per_call` postings for each title, with ids unique per title."""
+
+    def __init__(self, per_call: int = 40, error: Exception | None = None) -> None:
+        self.per_call = per_call
+        self.error = error
+        self.calls: list[dict] = []
+
+    def search(self, **kwargs):
+        from datetime import datetime, timezone
+
+        from agent.schemas import Posting
+        from agent.sources.base import SearchResult
+
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        title = kwargs["title"]
+        now = datetime.now(timezone.utc)
+        postings = [
+            Posting(
+                id=f"{title}-{kwargs.get('days')}-{i}",
+                title=title,
+                company=f"Co {i}",
+                location=kwargs["location"],
+                created=now,
+                description="SQL and Excel",
+            )
+            for i in range(self.per_call)
+        ]
+        return SearchResult(
+            source="jsearch", query=title, postings=postings, credits_used=len(postings) // 10
+        )
+
+
+class FakeBoards:
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def search(self, **kwargs):
+        from agent.sources.base import SearchResult
+
+        self.calls.append(kwargs)
+        return SearchResult(source="company_boards", query="q", notes=["scanned 0 openings"])
+
+
+def install_fake_clients(per_call: int = 40, error: Exception | None = None):
+    from agent.tools import Clients, set_clients_factory
+
+    clients = Clients(jsearch=FakeJSearch(per_call, error), boards=FakeBoards())
+    set_clients_factory(lambda: clients)
+    return clients

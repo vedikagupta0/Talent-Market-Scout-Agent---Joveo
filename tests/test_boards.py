@@ -64,8 +64,9 @@ def test_offline_search_filters_title_location_and_date(fixtures_dir):
     )
     titles = sorted(p.title for p in result.postings)
     assert titles == ["Data Analyst", "Data Analyst, Growth", "Senior Data Analyst"]
+    # Offline dates shift together so the newest is now; the Lever posting is 2 days older.
     recent = client.search(
-        titles=["Data Analyst"], location="Bangalore", country="in", days=4, now=NOW
+        titles=["Data Analyst"], location="Bangalore", country="in", days=1, now=NOW
     )
     assert "Senior Data Analyst" not in {p.title for p in recent.postings}
 

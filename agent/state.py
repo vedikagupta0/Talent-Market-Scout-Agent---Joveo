@@ -17,6 +17,7 @@ plan_approved      set by the optional plan approval pause
 messages           tool calling conversation of the fetch agent
 postings           all postings fetched so far, deduplicated on merge
 fetch_attempts     number of fetch passes, drives the second routing decision
+candidate_ids      postings that pass the title and date screen, newest first
 search_windows     human readable log of each search pass
 batch_results      outputs of parallel analysis batches, appended
 stats              all numbers in the brief, computed in Python
@@ -87,6 +88,7 @@ class ScoutState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
     postings: Annotated[list[Posting], merge_postings]
     fetch_attempts: int
+    candidate_ids: list[str]
     search_windows: Annotated[list[str], operator.add]
     batch_results: Annotated[list[BatchAnalysis], operator.add]
     stats: MarketStats
