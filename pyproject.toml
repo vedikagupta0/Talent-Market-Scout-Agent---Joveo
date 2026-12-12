@@ -1,0 +1,40 @@
+[project]
+name = "talent-market-scout"
+version = "0.1.0"
+description = "A LangGraph agent that turns a hiring request into an evidence backed talent market brief."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=0.6",
+    "langchain-core>=0.3",
+    "langchain>=0.3",
+    "langchain-groq>=0.3",
+    "langchain-google-genai>=2.1",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-dotenv>=1.0",
+    "httpx>=0.27",
+    "tenacity>=8.3",
+]
+
+[project.optional-dependencies]
+ui = ["streamlit>=1.40"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

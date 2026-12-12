@@ -1,0 +1,76 @@
+"""Runtime settings loaded from environment variables and a .env file.
+
+The .env file is searched for in the working directory first, then in each
+parent folder, so keys can live outside the repository.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from dotenv import find_dotenv
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def _env_file() -> str | None:
+    found = find_dotenv(usecwd=True)
+    return found or None
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=_env_file(),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    adzuna_app_id: SecretStr | None = None
+    adzuna_app_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    google_api_key: SecretStr | None = None
+
+    llm_pool: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [
+            "groq:openai/gpt-oss-120b",
+            "groq:qwen/qwen3.8-27b",
+            "groq:openai/gpt-oss-20b",
+            "google_genai:gemini-3.8-flash",
+            "google_genai:gemini-3.5-flash-lite",
+        ]
+    )
+
+    default_country: str = "in"
+    display_timezone: str = "Asia/Kolkata"
+    min_relevant_postings: int = Field(default=30, ge=1)
+    max_fetch_retries: int = Field(default=2, ge=0, le=5)
+    max_postings: int = Field(default=500, ge=10, le=2000)
+    batch_max_postings: int = Field(default=50, ge=5, le=200)
+    max_clarify_rounds: int = Field(default=2, ge=1, le=5)
+
+    offline: bool = False
+    cache_dir: Path = Path(".cache")
+    fixtures_dir: Path = Path("fixtures")
+
+    @field_validator("llm_pool", mode="before")
+    @classmethod
+    def _split_pool(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("default_country")
+    @classmethod
+    def _lower_country(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @property
+    def has_adzuna(self) -> bool:
+        return bool(self.adzuna_app_id and self.adzuna_app_key)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
