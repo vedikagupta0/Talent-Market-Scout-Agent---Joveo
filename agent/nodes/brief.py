@@ -8,11 +8,21 @@ from datetime import datetime, timezone
 from typing import Any
 
 from langchain_core.messages import HumanMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.store.base import BaseStore
 
 from agent.analysis.market import build_recommendations
 from agent.config import get_settings
 from agent.llm.errors import LLMError
 from agent.llm.prompts import numbers_in, write_messages
+from agent.memory import (
+    compare,
+    previous_snapshot,
+    save_preferences,
+    save_snapshot,
+    snapshot,
+    user_id,
+)
 from agent.nodes.common import pool
 from agent.render import brief_to_markdown
 from agent.schemas import (
@@ -81,7 +91,9 @@ def _merge(narrative: BriefNarrative, drafts: list[InsightDraft]) -> list[Insigh
     ]
 
 
-def write_brief_node(state: ScoutState) -> dict[str, Any]:
+def write_brief_node(
+    state: ScoutState, config: RunnableConfig, *, store: BaseStore
+) -> dict[str, Any]:
     request = state["request"]
     plan = state["search_plan"]
     drafts: list[InsightDraft] = state.get("insight_drafts", [])
@@ -172,7 +184,24 @@ def write_brief_node(state: ScoutState) -> dict[str, Any]:
         ),
         evidence=evidence,
     )
+    previous = previous_snapshot(store, user_id(config), role, location)
+    if previous:
+        brief.since_last = compare(previous, snapshot(brief, stats))
+        brief.since_last_date = datetime.fromisoformat(previous["generated_at"])
     return {"brief": brief, "models_used": models, "assumptions": notes}
+
+
+def remember_node(state: ScoutState, config: RunnableConfig, *, store: BaseStore) -> dict[str, Any]:
+    """Save this brief's snapshot and the user's country and currency for later runs."""
+    brief = state.get("brief")
+    if brief is None or store is None:
+        return {}
+    user = user_id(config)
+    request = state["request"]
+    if brief.run_notes.data_source == "live":
+        save_snapshot(store, user, snapshot(brief, state.get("stats")))
+    save_preferences(store, user, country=request.country, currency=request.currency)
+    return {}
 
 
 def render_node(state: ScoutState) -> dict[str, Any]:

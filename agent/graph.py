@@ -7,7 +7,8 @@
                                                                            +----+
     fetch_agent -> screen --(enough postings?)--> analyse_batch x N (Send) -> aggregate
                      |                                                         |
-                     too few, retries left -> broaden -> start_fetch   write_brief -> render -> END
+                     too few, retries left -> broaden -> start_fetch    write_brief -> render
+                                                                                   -> remember
 
 Routing decisions live in small functions next to their nodes, so each edge
 can be read and tested on its own.
@@ -21,10 +22,12 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.store.base import BaseStore
+from langgraph.store.memory import InMemoryStore
 
 from agent import schemas
 from agent.nodes.analyse import after_screen, aggregate_node, analyse_batch_node
-from agent.nodes.brief import render_node, write_brief_node
+from agent.nodes.brief import remember_node, render_node, write_brief_node
 from agent.nodes.fetch import (
     broaden_node,
     fetch_agent_node,
@@ -48,7 +51,14 @@ def checkpoint_serializer() -> JsonPlusSerializer:
     return JsonPlusSerializer(allowed_msgpack_modules=allowed)
 
 
-def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+# Nodes that use memory declare a keyword only `store: BaseStore` parameter. LangGraph
+# injects the compiled graph's store there. With postponed annotations an optional
+# `store: BaseStore | None = None` is not recognised, so the parameter is required.
+
+
+def build_graph(
+    checkpointer: BaseCheckpointSaver | None = None, store: BaseStore | None = None
+) -> CompiledStateGraph:
     graph = StateGraph(ScoutState)
 
     graph.add_node("intake", intake_node)
@@ -64,6 +74,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_node("aggregate", aggregate_node)
     graph.add_node("write_brief", write_brief_node)
     graph.add_node("render", render_node)
+    graph.add_node("remember", remember_node)
 
     graph.add_edge(START, "intake")
     graph.add_conditional_edges(
@@ -86,6 +97,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge("analyse_batch", "aggregate")
     graph.add_edge("aggregate", "write_brief")
     graph.add_edge("write_brief", "render")
-    graph.add_edge("render", END)
+    graph.add_edge("render", "remember")
+    graph.add_edge("remember", END)
 
-    return graph.compile(checkpointer=checkpointer or InMemorySaver(serde=checkpoint_serializer()))
+    return graph.compile(
+        checkpointer=checkpointer or InMemorySaver(serde=checkpoint_serializer()),
+        store=store if store is not None else InMemoryStore(),
+    )

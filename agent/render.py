@@ -33,6 +33,13 @@ def brief_to_markdown(brief: MarketBrief, stats: MarketStats | None = None) -> s
     add("")
     add(brief.summary)
     add("")
+    if brief.since_last:
+        when = f" ({brief.since_last_date:%d %b %Y})" if brief.since_last_date else ""
+        add(f"## Since your last brief{when}")
+        add("")
+        for line in brief.since_last:
+            add(f"- {line}")
+        add("")
     badge = _BADGE.get(brief.outlook.label.value, "")
     add(f"## Hiring outlook: {badge} {brief.outlook.label.value}".replace("  ", " "))
     add("")

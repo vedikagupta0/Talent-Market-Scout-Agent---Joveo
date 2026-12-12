@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     max_clarify_rounds: int = Field(default=2, ge=1, le=5)
 
     offline: bool = False
+    # Keep runs and long term memory in SQLite under cache_dir, so they survive restarts.
+    persist: bool = True
     cache_dir: Path = Path(".cache")
     fixtures_dir: Path = Path("fixtures")
 

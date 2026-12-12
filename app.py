@@ -69,6 +69,10 @@ def _state() -> st.session_state:
     return ss
 
 
+def _user() -> str:
+    return (st.session_state.get("user") or "guest").strip() or "guest"
+
+
 def _apply_settings(offline: bool, max_postings: int) -> None:
     """Settings are read from the environment; refresh cached clients when they change."""
     wanted = {"OFFLINE": "true" if offline else "false", "MAX_POSTINGS": str(max_postings)}
@@ -108,6 +112,13 @@ def sidebar() -> tuple[bool, bool]:
         offline = mode.startswith("Offline") or not live_allowed
         _apply_settings(offline, max_postings)
 
+        st.text_input(
+            "Your name",
+            key="user",
+            placeholder="optional",
+            help="Remembers your usual country and currency, and compares each brief with "
+            "your previous one for the same role.",
+        )
         st.divider()
         if st.button("New search", width="stretch"):
             for key in ("step", "log", "request"):
@@ -158,6 +169,7 @@ def start(request: str, approve: bool) -> None:
     drive(
         lambda hook: runner.start(
             request,
+            user=_user(),
             approve_plan=approve,
             thread_id=uuid.uuid4().hex[:12],
             on_update=hook,
@@ -172,7 +184,7 @@ def resume(value) -> None:
     thread_id = _state().step.thread_id
     drive(
         lambda hook: runner.resume(
-            thread_id, value, on_update=hook, timeout_seconds=RUN_TIMEOUT_SECONDS
+            thread_id, value, on_update=hook, timeout_seconds=RUN_TIMEOUT_SECONDS, user=_user()
         ),
         "Continuing",
     )
@@ -332,6 +344,15 @@ def brief_view(state: dict) -> None:
         st.markdown(f"<div class='tms-figures'>{cells}</div>", unsafe_allow_html=True)
 
     st.markdown(f"<div class='tms-summary'>{_e(brief.summary)}</div>", unsafe_allow_html=True)
+
+    if brief.since_last:
+        when = f" on {brief.since_last_date:%d %b}" if brief.since_last_date else ""
+        items = "".join(f"<li>{_e(line)}</li>" for line in brief.since_last)
+        st.markdown(
+            f"<div class='tms-rec' style='margin:0 0 1.4rem 0'><h4 style='margin:0 0 0.3rem 0'>"
+            f"Since your last brief{when}</h4><ul style='margin:0'>{items}</ul></div>",
+            unsafe_allow_html=True,
+        )
 
     tabs = st.tabs(["Insights", "Skills and pay", "Employers", "Evidence", "Run notes"])
     with tabs[0]:

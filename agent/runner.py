@@ -17,6 +17,7 @@ from langgraph.types import Command
 
 from agent.config import get_settings
 from agent.graph import build_graph
+from agent.memory import open_persistent
 
 UpdateHook = Callable[[str, dict[str, Any]], None]
 RECURSION_LIMIT = 60
@@ -38,13 +39,22 @@ class Step:
         return self.state.get("fatal_error")
 
 
-class Runner:
-    def __init__(self, graph: CompiledStateGraph | None = None) -> None:
-        self.graph = graph or build_graph()
+def default_graph() -> CompiledStateGraph:
+    settings = get_settings()
+    if settings.persist:
+        checkpointer, store = open_persistent(settings.cache_dir)
+        return build_graph(checkpointer, store)
+    return build_graph()
 
-    def _config(self, thread_id: str) -> dict[str, Any]:
+
+class Runner:
+    def __init__(self, graph: CompiledStateGraph | None = None, *, user: str = "default") -> None:
+        self.graph = graph or default_graph()
+        self.user = user
+
+    def _config(self, thread_id: str, user: str | None = None) -> dict[str, Any]:
         return {
-            "configurable": {"thread_id": thread_id},
+            "configurable": {"thread_id": thread_id, "user_id": user or self.user},
             "recursion_limit": RECURSION_LIMIT,
             # Analysis batches run in parallel, but only a few at once to respect rate limits.
             "max_concurrency": get_settings().llm_parallel_batches,
@@ -58,12 +68,13 @@ class Runner:
         thread_id: str | None = None,
         on_update: UpdateHook | None = None,
         timeout_seconds: float | None = None,
+        user: str | None = None,
     ) -> Step:
         thread_id = thread_id or uuid.uuid4().hex[:12]
         payload: dict[str, Any] = {"raw_request": request}
         if approve_plan is not None:
             payload["approve_plan"] = approve_plan
-        return self._drive(payload, thread_id, on_update, timeout_seconds)
+        return self._drive(payload, thread_id, on_update, timeout_seconds, user)
 
     def resume(
         self,
@@ -72,10 +83,11 @@ class Runner:
         *,
         on_update: UpdateHook | None = None,
         timeout_seconds: float | None = None,
+        user: str | None = None,
     ) -> Step:
         if not self.is_paused(thread_id):
             raise ValueError(f"run {thread_id} is not waiting for input")
-        return self._drive(Command(resume=value), thread_id, on_update, timeout_seconds)
+        return self._drive(Command(resume=value), thread_id, on_update, timeout_seconds, user)
 
     def is_paused(self, thread_id: str) -> bool:
         snapshot = self.graph.get_state(self._config(thread_id))
@@ -87,8 +99,9 @@ class Runner:
         thread_id: str,
         on_update: UpdateHook | None,
         timeout_seconds: float | None = None,
+        user: str | None = None,
     ) -> Step:
-        config = self._config(thread_id)
+        config = self._config(thread_id, user)
         deadline = time.monotonic() + timeout_seconds if timeout_seconds else None
         for chunk in self.graph.stream(payload, config, stream_mode="updates"):
             for node, update in chunk.items():

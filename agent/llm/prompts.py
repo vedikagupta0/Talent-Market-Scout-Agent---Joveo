@@ -59,8 +59,23 @@ If the input is empty, not a hiring request, or nonsense, set is_clear to false 
 one question asking for the role and the location."""
 
 
-def intake_messages(raw_request: str, answers: list[QA], *, final_round: bool) -> list[BaseMessage]:
+def intake_messages(
+    raw_request: str,
+    answers: list[QA],
+    *,
+    final_round: bool,
+    preferences: dict | None = None,
+) -> list[BaseMessage]:
     parts = [f"<request>\n{raw_request.strip() or '(empty)'}\n</request>"]
+    known = {k: v for k, v in (preferences or {}).items() if k in ("country", "currency") and v}
+    if known:
+        parts.append(
+            "Saved preferences from this user's earlier runs: "
+            + ", ".join(f"{k} {v}" for k, v in known.items())
+            + ". Use them only to fill details the request leaves open, for example which "
+            "country an ambiguous city is in. Never override what the request says, and "
+            "record any use of them in assumptions."
+        )
     if answers:
         lines = "\n".join(
             f"Q: {qa.question}\nA: {qa.answer.strip() or '(no answer)'}" for qa in answers

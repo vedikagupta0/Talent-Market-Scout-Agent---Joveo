@@ -15,6 +15,7 @@ Options
   --timeout        stop the run after this many seconds (default 600)
   --out            folder for timestamped run folders (default runs)
   --save-to        exact folder for this run's files, e.g. for samples
+  --user           whose long term memory to use (default "default")
 """
 
 from __future__ import annotations
@@ -121,6 +122,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--timeout", type=float, default=600.0)
     parser.add_argument("--out", default="runs")
     parser.add_argument("--save-to")
+    parser.add_argument("--user", default="default", help="whose memory to use")
     parser.add_argument("--verbose", action="store_true")
     return parser.parse_args(argv)
 
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     get_settings.cache_clear()
     request = args.request or _ask("Hiring request (role and location): ")
     answerer = Answerer([a.strip() for a in args.answers.split(";") if a.strip()], args.yes)
-    runner = Runner()
+    runner = Runner(user=args.user)
     try:
         step = runner.start(
             request,
@@ -174,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         state, root=Path(args.out), exact=Path(args.save_to) if args.save_to else None
     )
     print("\n" + state["brief_markdown"].split("## Insights")[0].strip())
+    if state["brief"].since_last:
+        print("(Compared with your previous brief for this role and place.)")
     print(f"\nBrief saved to {folder / 'brief.md'} and {folder / 'brief.json'}")
     return 0
 

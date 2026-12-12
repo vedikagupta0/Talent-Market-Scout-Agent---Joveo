@@ -406,3 +406,7 @@ class MarketBrief(BaseModel):
     outlook: HiringOutlook
     run_notes: RunNotes
     evidence: list[EvidencePosting] = Field(default_factory=list)
+    since_last: list[str] = Field(
+        default_factory=list, description="Changes since this user's previous brief"
+    )
+    since_last_date: datetime | None = None

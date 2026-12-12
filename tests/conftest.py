@@ -37,3 +37,9 @@ def _isolate_settings():
         else:
             os.environ[name] = value
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_disk_persistence(monkeypatch):
+    """Tests use in memory checkpoints and stores, never the SQLite files in .cache."""
+    monkeypatch.setenv("PERSIST", "false")

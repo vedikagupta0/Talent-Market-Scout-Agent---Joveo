@@ -5,11 +5,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
 from agent.config import get_settings
 from agent.llm.errors import LLMError
 from agent.llm.prompts import intake_messages
+from agent.memory import load_preferences, user_id
 from agent.nodes.common import clean_answer, pool
 from agent.schemas import QA, IntakeAssessment
 from agent.sources.geo import currency_for
@@ -22,16 +25,22 @@ MAX_REQUEST_CHARS = 1000
 
 
 def _finalise(
-    assessment: IntakeAssessment, *, final_round: bool
+    assessment: IntakeAssessment, *, final_round: bool, preferences: dict | None = None
 ) -> tuple[IntakeAssessment, list[str]]:
     """Python checks on the LLM verdict, so routing never rests on the model alone."""
     request = assessment.request
     notes: list[str] = []
     settings = get_settings()
 
+    remembered = (preferences or {}).get("country")
     if request.location and not request.country:
-        request.country = settings.default_country
-        notes.append(f"Country not stated; assumed '{request.country}'.")
+        request.country = remembered or settings.default_country
+        source = "your usual country from earlier runs" if remembered else "the default"
+        notes.append(f"Country not stated; used '{request.country}', {source}.")
+    saved_currency = (preferences or {}).get("currency")
+    if not request.currency and saved_currency and remembered and request.country == remembered:
+        request.currency = saved_currency
+        notes.append(f"Pay reported in {saved_currency}, your saved currency.")
     if request.country and not request.currency:
         request.currency = currency_for(request.country)
         if request.currency:
@@ -56,22 +65,25 @@ def _finalise(
     )
 
 
-def intake_node(state: ScoutState) -> dict[str, Any]:
+def intake_node(state: ScoutState, config: RunnableConfig, *, store: BaseStore) -> dict[str, Any]:
     settings = get_settings()
+    prefs = load_preferences(store, user_id(config))
     raw = (state.get("raw_request") or "")[:MAX_REQUEST_CHARS]
     rounds = state.get("clarify_rounds", 0)
     final_round = rounds >= settings.max_clarify_rounds
     try:
         assessment, model = pool().structured(
             IntakeAssessment,
-            intake_messages(raw, state.get("clarifications", []), final_round=final_round),
+            intake_messages(
+                raw, state.get("clarifications", []), final_round=final_round, preferences=prefs
+            ),
             task="intake",
         )
     except LLMError as exc:
         log.error("intake failed: %s", exc)
         return {"fatal_error": f"Could not read the request: {exc}", "errors": [str(exc)]}
 
-    checked, notes = _finalise(assessment, final_round=final_round)
+    checked, notes = _finalise(assessment, final_round=final_round, preferences=prefs)
     update: dict[str, Any] = {
         "request": checked.request,
         "is_clear": checked.is_clear,
