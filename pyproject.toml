@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = ["streamlit>=1.40"]
+ui = ["streamlit>=1.45"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [build-system]

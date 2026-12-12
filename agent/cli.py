@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.logging_setup import setup_logging
+from agent.progress import describe_update
 
 
 def _ask(prompt: str) -> str:
@@ -39,26 +40,7 @@ def _ask(prompt: str) -> str:
 
 
 def _on_update(node: str, update: dict[str, Any]) -> None:
-    detail = ""
-    if node == "intake":
-        req = update.get("request")
-        if req is not None:
-            detail = f"role={req.role!r} location={req.location!r} clear={update.get('is_clear')}"
-    elif node == "screen":
-        detail = (update.get("search_windows") or [""])[-1]
-    elif node in ("plan", "broaden") and update.get("search_plan") is not None:
-        plan = update["search_plan"]
-        detail = f"titles={plan.title_variants} days={plan.max_days_old} at {plan.location}"
-    elif node == "analyse_batch":
-        result = (update.get("batch_results") or [None])[0]
-        if result is not None:
-            detail = (
-                f"batch {result.batch_index + 1}: {len(result.extractions)} of "
-                f"{len(result.posting_ids)} labelled" + (" (failed)" if result.error else "")
-            )
-    elif node == "aggregate" and update.get("outlook_label") is not None:
-        detail = f"outlook={update['outlook_label'].value}"
-    print(f"  [{node}] {detail}".rstrip(), flush=True)
+    print(f"  [{node}] {describe_update(node, update)}", flush=True)
 
 
 class Answerer:
