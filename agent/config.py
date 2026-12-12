@@ -27,8 +27,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    adzuna_app_id: SecretStr | None = None
-    adzuna_app_key: SecretStr | None = None
+    jsearch_api_key: SecretStr | None = None
+    jsearch_monthly_credits: int = Field(default=200, ge=1)
+    jsearch_max_credits_per_run: int = Field(default=20, ge=1, le=100)
+    company_boards_file: Path = Path("data/company_boards.yaml")
+
     groq_api_key: SecretStr | None = None
     google_api_key: SecretStr | None = None
 
@@ -46,7 +49,7 @@ class Settings(BaseSettings):
     display_timezone: str = "Asia/Kolkata"
     min_relevant_postings: int = Field(default=30, ge=1)
     max_fetch_retries: int = Field(default=2, ge=0, le=5)
-    max_postings: int = Field(default=500, ge=10, le=2000)
+    max_postings: int = Field(default=250, ge=10, le=2000)
     batch_max_postings: int = Field(default=50, ge=5, le=200)
     max_clarify_rounds: int = Field(default=2, ge=1, le=5)
 
@@ -67,8 +70,8 @@ class Settings(BaseSettings):
         return value.strip().lower()
 
     @property
-    def has_adzuna(self) -> bool:
-        return bool(self.adzuna_app_id and self.adzuna_app_key)
+    def has_jsearch(self) -> bool:
+        return bool(self.jsearch_api_key and self.jsearch_api_key.get_secret_value().strip())
 
 
 @lru_cache(maxsize=1)
