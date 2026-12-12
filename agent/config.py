@@ -40,10 +40,15 @@ class Settings(BaseSettings):
             "groq:openai/gpt-oss-120b",
             "groq:qwen/qwen3.8-27b",
             "groq:openai/gpt-oss-20b",
-            "google_genai:gemini-3.8-flash",
             "google_genai:gemini-3.5-flash-lite",
+            "google_genai:gemini-3.8-flash",
         ]
     )
+
+    llm_timeout_seconds: float = Field(default=60.0, ge=5, le=300)
+    llm_max_wait_seconds: float = Field(default=45.0, ge=0, le=600)
+    llm_cache: bool = False
+    llm_batch_token_budget: int = Field(default=4500, ge=1000, le=100_000)
 
     default_country: str = "in"
     display_timezone: str = "Asia/Kolkata"
