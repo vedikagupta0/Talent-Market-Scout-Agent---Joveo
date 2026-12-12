@@ -48,7 +48,7 @@ def test_dedupe_key_ignores_case_and_punctuation():
     assert a.dedupe_key == b.dedupe_key
 
 
-def test_predicted_salary_is_not_disclosed_pay():
-    assert not Posting(id="1", title="t", salary_min=10, salary_is_predicted=True).has_disclosed_pay
+def test_estimated_salary_is_not_disclosed_pay():
+    assert not Posting(id="1", title="t", salary_min=10, salary_is_estimate=True).has_disclosed_pay
     assert Posting(id="2", title="t", salary_max=10).has_disclosed_pay
     assert not Posting(id="3", title="t").has_disclosed_pay

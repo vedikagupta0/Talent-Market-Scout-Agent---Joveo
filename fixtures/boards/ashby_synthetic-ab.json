@@ -1,0 +1,24 @@
+{
+ "jobs": [
+  {
+   "id": "x9",
+   "title": "Data Analyst, Growth",
+   "location": "Bangalore",
+   "isRemote": false,
+   "publishedAt": "2026-12-08T06:00:00+00:00",
+   "jobUrl": "https://example.com/ab/x9",
+   "descriptionPlain": "SYNTHETIC. Looker and SQL.",
+   "compensation": {
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "INR",
+      "minValue": 1500000,
+      "maxValue": 2200000
+     }
+    ]
+   }
+  }
+ ]
+}

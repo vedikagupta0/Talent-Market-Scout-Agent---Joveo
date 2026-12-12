@@ -169,11 +169,17 @@ class Posting(BaseModel):
     url: str | None = None
     salary_min: float | None = None
     salary_max: float | None = None
-    salary_is_predicted: bool = False
+    salary_period_raw: str | None = Field(
+        default=None, description="Pay period exactly as the source states it, if any"
+    )
+    salary_is_estimate: bool = Field(
+        default=False, description="True when the source estimated the pay, not the employer"
+    )
     currency: str | None = None
-    contract_time: str | None = None
-    contract_type: str | None = None
-    category: str | None = None
+    employment_type: str | None = None
+    is_remote: bool | None = None
+    source: str = Field(default="unknown", description="Which jobs tool returned this posting")
+    publisher: str | None = Field(default=None, description="Site the posting was found on")
     source_query: str | None = None
 
     @field_validator("created")
@@ -193,7 +199,7 @@ class Posting(BaseModel):
     @property
     def has_disclosed_pay(self) -> bool:
         has_value = self.salary_min is not None or self.salary_max is not None
-        return has_value and not self.salary_is_predicted
+        return has_value and not self.salary_is_estimate
 
 
 class PostingExtraction(BaseModel):
@@ -250,7 +256,7 @@ class SalaryStats(BaseModel):
     high: float | None = None
     converted_count: int = 0
     ambiguous_count: int = 0
-    predicted_excluded: int = 0
+    estimates_excluded: int = 0
     outliers_removed: int = 0
     posting_ids: list[str] = Field(default_factory=list)
 

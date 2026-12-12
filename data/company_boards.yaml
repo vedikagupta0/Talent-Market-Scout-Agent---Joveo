@@ -1,0 +1,45 @@
+# Companies whose official career pages are read through their public job
+# board APIs. Add or remove entries freely; a wrong slug is reported and skipped.
+# Verify the list with: python scripts/check_boards.py
+#
+# ats:       greenhouse | lever | ashby
+# slug:      the part after boards.greenhouse.io/, jobs.lever.co/ or jobs.ashbyhq.com/
+# countries: country codes where the company usually hires (used to skip boards)
+
+boards:
+  # Greenhouse
+  - {name: GitLab, ats: greenhouse, slug: gitlab, countries: [in, us]}
+  - {name: Stripe, ats: greenhouse, slug: stripe, countries: [in, us]}
+  - {name: Databricks, ats: greenhouse, slug: databricks, countries: [in, us]}
+  - {name: Twilio, ats: greenhouse, slug: twilio, countries: [in, us]}
+  - {name: MongoDB, ats: greenhouse, slug: mongodb, countries: [in, us]}
+  - {name: Elastic, ats: greenhouse, slug: elastic, countries: [in, us]}
+  - {name: Okta, ats: greenhouse, slug: okta, countries: [in, us]}
+  - {name: Samsara, ats: greenhouse, slug: samsara, countries: [in, us]}
+  - {name: Rubrik, ats: greenhouse, slug: rubrik, countries: [in, us]}
+  - {name: Coinbase, ats: greenhouse, slug: coinbase, countries: [in, us]}
+  - {name: Airbnb, ats: greenhouse, slug: airbnb, countries: [in, us]}
+  - {name: AlphaSense, ats: greenhouse, slug: alphasenseindia, countries: [in]}
+  - {name: Cloudflare, ats: greenhouse, slug: cloudflare, countries: [us]}
+  - {name: Datadog, ats: greenhouse, slug: datadog, countries: [us]}
+  - {name: Dropbox, ats: greenhouse, slug: dropbox, countries: [us]}
+  - {name: Pinterest, ats: greenhouse, slug: pinterest, countries: [us]}
+  - {name: Reddit, ats: greenhouse, slug: reddit, countries: [us]}
+  - {name: Lyft, ats: greenhouse, slug: lyft, countries: [us]}
+  - {name: Figma, ats: greenhouse, slug: figma, countries: [us]}
+  - {name: Discord, ats: greenhouse, slug: discord, countries: [us]}
+  - {name: Robinhood, ats: greenhouse, slug: robinhood, countries: [us]}
+  - {name: Instacart, ats: greenhouse, slug: instacart, countries: [us]}
+  - {name: Gusto, ats: greenhouse, slug: gusto, countries: [us]}
+  - {name: Asana, ats: greenhouse, slug: asana, countries: [us]}
+
+  # Lever
+  - {name: Meesho, ats: lever, slug: meesho, countries: [in]}
+  - {name: Palantir, ats: lever, slug: palantir, countries: [us]}
+  - {name: Veeva Systems, ats: lever, slug: veeva, countries: [in, us]}
+
+  # Ashby
+  - {name: Ramp, ats: ashby, slug: ramp, countries: [us]}
+  - {name: OpenAI, ats: ashby, slug: openai, countries: [us]}
+  - {name: Notion, ats: ashby, slug: notion, countries: [in, us]}
+  - {name: Linear, ats: ashby, slug: linear, countries: [us]}

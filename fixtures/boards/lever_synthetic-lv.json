@@ -1,0 +1,19 @@
+[
+ {
+  "id": "a1",
+  "text": "Senior Data Analyst",
+  "categories": {
+   "location": "Remote - India",
+   "commitment": "Full-time"
+  },
+  "createdAt": 1796536800000,
+  "hostedUrl": "https://example.com/lv/a1",
+  "descriptionPlain": "SYNTHETIC. dbt, SQL.",
+  "salaryRange": {
+   "min": 1800000,
+   "max": 2600000,
+   "currency": "INR",
+   "interval": "per-year-salary"
+  }
+ }
+]

@@ -1,0 +1,5 @@
+# Synthetic boards used only in offline mode.
+boards:
+  - {name: Synthetic Greenhouse Co, ats: greenhouse, slug: synthetic-gh, countries: [in]}
+  - {name: Synthetic Lever Co, ats: lever, slug: synthetic-lv, countries: [in]}
+  - {name: Synthetic Ashby Co, ats: ashby, slug: synthetic-ab, countries: [in]}
