@@ -16,7 +16,7 @@ import re
 from datetime import datetime, timezone
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 
 class Seniority(str, Enum):
@@ -134,6 +134,16 @@ class SearchPlan(BaseModel):
     @classmethod
     def _lower_country(cls, value: str) -> str:
         return value.strip().lower()
+
+    @field_validator("max_days_old", "target_postings", "distance_km", mode="before")
+    @classmethod
+    def _clamp_numbers(cls, value: object, info: ValidationInfo) -> object:
+        """Clamp out of range numbers from the model instead of rejecting the plan."""
+        limits = {"max_days_old": (1, 90), "target_postings": (10, 2000), "distance_km": (1, 500)}
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            low, high = limits[info.field_name]
+            return int(min(max(value, low), high))
+        return value
 
     @field_validator("title_variants")
     @classmethod

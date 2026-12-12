@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     llm_cache: bool = False
     llm_batch_token_budget: int = Field(default=4500, ge=1000, le=100_000)
 
+    default_days: int = Field(default=7, ge=1, le=30)
+    default_target_postings: int = Field(default=120, ge=20, le=500)
+    approve_plan: bool = True
+
     default_country: str = "in"
     display_timezone: str = "Asia/Kolkata"
     min_relevant_postings: int = Field(default=30, ge=1)

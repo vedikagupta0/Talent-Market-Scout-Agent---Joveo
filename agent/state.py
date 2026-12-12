@@ -5,6 +5,8 @@ merged. Every other field is simply replaced by the last node that writes it.
 
 Field guide
 raw_request        the user's original text
+approve_plan       input option: pause for the user to approve the search plan
+fatal_error        set when the run cannot continue; the graph ends with a clear message
 request            parsed request (role, location, country, seniority, mode, currency)
 is_clear           intake verdict that drives the first routing decision
 pending_questions  questions shown to the user at the clarify pause
@@ -73,6 +75,8 @@ def merge_unique(left: list[str] | None, right: list[str] | None) -> list[str]:
 
 class ScoutState(TypedDict, total=False):
     raw_request: str
+    approve_plan: bool
+    fatal_error: str | None
     request: HiringRequest
     is_clear: bool
     pending_questions: list[str]

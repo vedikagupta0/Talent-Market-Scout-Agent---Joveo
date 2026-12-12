@@ -30,8 +30,14 @@ def test_search_plan_dedupes_titles_and_clamps():
     )
     assert plan.title_variants == ["Data Analyst", "BI Analyst"]
     assert plan.country == "in"
+    assert (
+        SearchPlan(
+            title_variants=["x"], location="y", country="in", max_days_old=400, target_postings=5
+        ).max_days_old
+        == 90
+    )
     with pytest.raises(ValidationError):
-        SearchPlan(title_variants=["x"], location="y", country="in", max_days_old=400)
+        SearchPlan(title_variants=[], location="y", country="in")
 
 
 def test_posting_dates_become_utc():

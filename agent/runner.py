@@ -1,0 +1,75 @@
+"""Drive the graph through its pauses. Shared by the CLI and the web UI.
+
+A run is identified by a thread id. The checkpointer stores state per thread,
+so a paused run resumes from the node that paused, with the answers added.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command
+
+from agent.graph import build_graph
+
+UpdateHook = Callable[[str, dict[str, Any]], None]
+RECURSION_LIMIT = 60
+
+
+@dataclass
+class Step:
+    thread_id: str
+    status: Literal["paused", "done", "failed"]
+    pause: dict[str, Any] | None = None
+    state: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def error(self) -> str | None:
+        return self.state.get("fatal_error")
+
+
+class Runner:
+    def __init__(self, graph: CompiledStateGraph | None = None) -> None:
+        self.graph = graph or build_graph()
+
+    def _config(self, thread_id: str) -> dict[str, Any]:
+        return {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
+
+    def start(
+        self,
+        request: str,
+        *,
+        approve_plan: bool | None = None,
+        thread_id: str | None = None,
+        on_update: UpdateHook | None = None,
+    ) -> Step:
+        thread_id = thread_id or uuid.uuid4().hex[:12]
+        payload: dict[str, Any] = {"raw_request": request}
+        if approve_plan is not None:
+            payload["approve_plan"] = approve_plan
+        return self._drive(payload, thread_id, on_update)
+
+    def resume(self, thread_id: str, value: Any, *, on_update: UpdateHook | None = None) -> Step:
+        if not self.is_paused(thread_id):
+            raise ValueError(f"run {thread_id} is not waiting for input")
+        return self._drive(Command(resume=value), thread_id, on_update)
+
+    def is_paused(self, thread_id: str) -> bool:
+        snapshot = self.graph.get_state(self._config(thread_id))
+        return bool(snapshot.interrupts)
+
+    def _drive(self, payload: Any, thread_id: str, on_update: UpdateHook | None) -> Step:
+        config = self._config(thread_id)
+        for chunk in self.graph.stream(payload, config, stream_mode="updates"):
+            for node, update in chunk.items():
+                if node != "__interrupt__" and on_update and isinstance(update, dict):
+                    on_update(node, update)
+        snapshot = self.graph.get_state(config)
+        state = dict(snapshot.values)
+        if snapshot.interrupts:
+            return Step(thread_id, "paused", snapshot.interrupts[0].value, state)
+        return Step(thread_id, "failed" if state.get("fatal_error") else "done", None, state)
