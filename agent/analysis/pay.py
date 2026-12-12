@@ -273,12 +273,15 @@ def salary_stats(postings: list[Posting], *, default_currency: str | None) -> Sa
         if pay is not None:
             found.append((pay, pay.currency or (default_currency or "").upper() or None))
 
+    # The market's currency is the request's currency. Pay quoted in another currency
+    # (often a remote role based abroad) is left out rather than mixed in.
     currency_counts = Counter(c for _, c in found if c)
-    currency = (
-        currency_counts.most_common(1)[0][0]
-        if currency_counts
-        else (default_currency or "").upper() or "UNKNOWN"
-    )
+    if default_currency:
+        currency = default_currency.upper()
+    elif currency_counts:
+        currency = currency_counts.most_common(1)[0][0]
+    else:
+        currency = "UNKNOWN"
     same_currency = [p for p, c in found if c in (currency, None)]
     other_currency = len(found) - len(same_currency)
     kept, outliers = _trim_outliers(same_currency)
@@ -291,7 +294,8 @@ def salary_stats(postings: list[Posting], *, default_currency: str | None) -> Sa
         converted_count=sum(1 for p in kept if p.converted),
         ambiguous_count=reasons["ambiguous"],
         estimates_excluded=reasons["estimate"],
-        outliers_removed=outliers + reasons["implausible"] + other_currency,
+        outliers_removed=outliers + reasons["implausible"],
+        other_currency_excluded=other_currency,
         posting_ids=[p.posting_id for p in kept],
     )
     if not kept:

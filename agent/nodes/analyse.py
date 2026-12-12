@@ -133,7 +133,8 @@ def aggregate_node(state: ScoutState) -> dict[str, Any]:
     notes = []
     unanalysed = len(candidates) - stats.postings_analysed
     if unanalysed:
-        notes.append(f"{unanalysed} postings could not be analysed and are left out of the counts")
+        noun = "posting" if unanalysed == 1 else "postings"
+        notes.append(f"{unanalysed} {noun} could not be analysed and are left out of the counts")
     settings = get_settings()
     if stats.postings_relevant < settings.min_relevant_postings:
         notes.append(

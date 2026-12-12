@@ -272,6 +272,7 @@ class SalaryStats(BaseModel):
     ambiguous_count: int = 0
     estimates_excluded: int = 0
     outliers_removed: int = 0
+    other_currency_excluded: int = 0
     posting_ids: list[str] = Field(default_factory=list)
 
 

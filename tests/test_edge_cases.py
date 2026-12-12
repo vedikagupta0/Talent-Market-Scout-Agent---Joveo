@@ -110,7 +110,7 @@ def test_missing_and_inconsistent_salary_data(pool):
     assert salary.postings_with_pay == 60  # annual, monthly and text pay only
     assert salary.converted_count == 20  # the monthly ones
     assert salary.estimates_excluded == 20 and salary.ambiguous_count == 20
-    assert salary.outliers_removed == 20  # USD values in an INR market
+    assert salary.other_currency_excluded == 20  # USD values in an INR market
     pay = next(i for i in step.state["brief"].insights if i.dimension.value == "compensation")
     assert "60 of 140 postings that disclose pay" in pay.text
 

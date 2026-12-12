@@ -261,6 +261,8 @@ def build_insights(stats: MarketStats, postings: list[Posting], *, days: int) ->
             fact = f"None of the {n} postings disclose pay, so no salary range can be given"
         if salary.converted_count:
             fact += f"; {salary.converted_count} values converted to annual from other periods"
+        if salary.other_currency_excluded:
+            fact += f"; {salary.other_currency_excluded} values quoted in other currencies left out"
         drafts.append(
             InsightDraft(
                 id="pay_range",

@@ -202,9 +202,12 @@ BIG = [HumanMessage("x" * 12_000)]  # about 3000 tokens plus the reply allowance
 
 def test_pacing_moves_to_a_model_with_room_instead_of_hitting_429():
     pool, models, clock = _paced([[OK, OK], [OK]], tpm=7500)
-    labels = [pool.structured(Answer, BIG, task="t", use_cache=False)[1] for _ in range(3)]
-    assert labels == ["groq:m0", "groq:m0", "groq:m1"]
+    labels = [pool.structured(Answer, BIG, task="t", use_cache=False)[1] for _ in range(2)]
+    assert labels == ["groq:m0", "groq:m1"]  # m0 has no room for a second big call
     assert clock.slept == []
+    # Both full now: the third call waits for the minute window instead of risking a 429.
+    assert pool.structured(Answer, BIG, task="t", use_cache=False)[1] == "groq:m0"
+    assert abs(sum(clock.slept) - 60) < 1
 
 
 def test_pacing_waits_for_the_minute_window_when_all_models_are_full():

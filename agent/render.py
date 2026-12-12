@@ -89,6 +89,11 @@ def brief_to_markdown(brief: MarketBrief, stats: MarketStats | None = None) -> s
                 f"({pct(sal.disclosure_share)})"
                 + (f"; {sal.converted_count} converted to annual" if sal.converted_count else "")
                 + (
+                    f"; {sal.other_currency_excluded} in other currencies left out"
+                    if sal.other_currency_excluded
+                    else ""
+                )
+                + (
                     f"; {sal.ambiguous_count} ambiguous values left out"
                     if sal.ambiguous_count
                     else ""

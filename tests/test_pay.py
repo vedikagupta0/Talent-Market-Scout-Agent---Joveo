@@ -153,4 +153,14 @@ def test_minority_currency_is_dropped_and_counted():
     ] + [_p("u", salary_min=100_000, salary_period_raw="YEAR", currency="USD")]
     stats = salary_stats(postings, default_currency="INR")
     assert stats.currency == "INR" and stats.postings_with_pay == 3
-    assert stats.outliers_removed == 1
+    assert stats.other_currency_excluded == 1 and stats.outliers_removed == 0
+
+
+def test_foreign_pay_never_sets_the_market_currency():
+    """A Bangalore brief stays in INR even when only euro salaries are disclosed."""
+    postings = [
+        _p(str(i), salary_min=46_000, salary_period_raw="YEAR", currency="EUR") for i in range(2)
+    ] + [_p("x")]
+    stats = salary_stats(postings, default_currency="INR")
+    assert stats.currency == "INR" and stats.postings_with_pay == 0
+    assert stats.other_currency_excluded == 2 and stats.median is None
