@@ -172,6 +172,9 @@ class Posting(BaseModel):
     salary_period_raw: str | None = Field(
         default=None, description="Pay period exactly as the source states it, if any"
     )
+    salary_text: str | None = Field(
+        default=None, description="Pay as free text from the source, parsed later if needed"
+    )
     salary_is_estimate: bool = Field(
         default=False, description="True when the source estimated the pay, not the employer"
     )
@@ -239,6 +242,7 @@ class NormalisedPay(BaseModel):
 
     posting_id: str
     annual: float
+    currency: str | None = None
     period: PayPeriod
     period_source: PayPeriodSource
     converted: bool
@@ -291,6 +295,7 @@ class MarketStats(BaseModel):
     skills: list[SkillCount] = Field(default_factory=list)
     soft_skills: list[SkillCount] = Field(default_factory=list)
     employers: list[EmployerCount] = Field(default_factory=list)
+    employer_count: int = Field(default=0, description="Distinct employers, before trimming")
     recency: RecencyStats = Field(default_factory=RecencyStats)
     work_mode_mix: dict[str, int] = Field(default_factory=dict)
     seniority_mix: dict[str, int] = Field(default_factory=dict)

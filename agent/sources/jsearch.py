@@ -90,6 +90,7 @@ def normalise_job(item: dict[str, Any], *, country: str, query: str) -> Posting 
         salary_min=_float_or_none(item.get("job_min_salary")),
         salary_max=_float_or_none(item.get("job_max_salary")),
         salary_period_raw=str(period).upper() if period else None,
+        salary_text=item.get("job_salary_string") or None,
         currency=item.get("job_salary_currency") or currency_for(country),
         employment_type=item.get("job_employment_type"),
         is_remote=item.get("job_is_remote"),
