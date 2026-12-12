@@ -10,6 +10,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 
 from agent.analysis.market import build_recommendations
+from agent.config import get_settings
 from agent.llm.errors import LLMError
 from agent.llm.prompts import numbers_in, write_messages
 from agent.nodes.common import pool
@@ -159,6 +160,7 @@ def write_brief_node(state: ScoutState) -> dict[str, Any]:
         recommendations=build_recommendations(stats, narrative.job_title or role),
         outlook=HiringOutlook(label=label, reason=narrative.outlook_reason),
         run_notes=RunNotes(
+            data_source="offline (synthetic test data)" if get_settings().offline else "live",
             questions_and_answers=state.get("clarifications", []),
             postings_fetched=stats.postings_fetched,
             postings_analysed=stats.postings_analysed,

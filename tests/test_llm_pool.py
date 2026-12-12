@@ -130,7 +130,7 @@ def test_waits_when_every_model_is_cooling_down():
 def test_gives_up_when_wait_is_too_long():
     limited = _groq("RateLimitError", 429, headers={"retry-after": "120"})
     pool, _, _ = _pool([[limited, OK]], max_wait=30)
-    with pytest.raises(AllModelsFailed, match="cooling down"):
+    with pytest.raises(AllModelsFailed, match="busy for"):
         pool.structured(Answer, MSGS, task="t")
 
 
@@ -180,3 +180,49 @@ def test_failed_tool_call_falls_back_to_json_mode_on_same_model():
     value, label = pool.structured(Answer, MSGS, task="t")
     assert value.text == "hi" and label == "groq:m0"
     assert models["m0"].methods == ["function_calling", "json_mode"]
+
+
+def _paced(scripts, tpm, rpm=None):
+    models = {f"m{i}": FakeModel(s) for i, s in enumerate(scripts)}
+    clock = Clock()
+    pool = LLMPool(
+        [("groq", f"m{i}") for i in range(len(scripts))],
+        lambda provider, name: models[name],
+        tokens_per_minute={"groq": tpm},
+        requests_per_minute={"groq": rpm} if rpm else None,
+        max_wait_seconds=120,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    return pool, models, clock
+
+
+BIG = [HumanMessage("x" * 12_000)]  # about 3000 tokens plus the reply allowance
+
+
+def test_pacing_moves_to_a_model_with_room_instead_of_hitting_429():
+    pool, models, clock = _paced([[OK, OK], [OK]], tpm=7500)
+    labels = [pool.structured(Answer, BIG, task="t", use_cache=False)[1] for _ in range(3)]
+    assert labels == ["groq:m0", "groq:m0", "groq:m1"]
+    assert clock.slept == []
+
+
+def test_pacing_waits_for_the_minute_window_when_all_models_are_full():
+    pool, models, clock = _paced([[OK, OK, OK]], tpm=5000)
+    pool.structured(Answer, BIG, task="t", use_cache=False)
+    pool.structured(Answer, BIG, task="t", use_cache=False)
+    assert clock.slept and abs(sum(clock.slept) - 60) < 1
+
+
+def test_requests_per_minute_are_respected():
+    pool, models, clock = _paced([[OK] * 5], tpm=10**6, rpm=2)
+    for _ in range(3):
+        pool.structured(Answer, MSGS, task="t", use_cache=False)
+    assert abs(sum(clock.slept) - 60) < 1
+
+
+def test_call_bigger_than_any_model_limit_asks_caller_to_split():
+    pool, models, _ = _paced([[OK]], tpm=2000)
+    with pytest.raises(ContextTooLarge):
+        pool.structured(Answer, BIG, task="t", use_cache=False)
+    assert models["m0"].calls == 0

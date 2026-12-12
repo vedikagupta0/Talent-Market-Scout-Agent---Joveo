@@ -189,3 +189,13 @@ def test_no_postings_still_produces_a_brief(run):
     assert "Only 0 relevant postings were found after 3 search passes" in " ".join(
         brief.run_notes.assumptions
     )
+
+
+def test_offline_briefs_are_labelled_synthetic(run, monkeypatch):
+    monkeypatch.setenv("OFFLINE", "true")
+    from agent.config import get_settings
+
+    get_settings.cache_clear()
+    step, _ = run()
+    assert step.state["brief"].run_notes.data_source == "offline (synthetic test data)"
+    assert "OFFLINE DEMO" in step.state["brief_markdown"]

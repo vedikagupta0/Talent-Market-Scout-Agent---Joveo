@@ -6,6 +6,7 @@ so a paused run resumes from the node that paused, with the answers added.
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,6 +20,10 @@ from agent.graph import build_graph
 
 UpdateHook = Callable[[str, dict[str, Any]], None]
 RECURSION_LIMIT = 60
+
+
+class RunTimeout(TimeoutError):
+    """The run went past its time limit. State up to the last finished node is saved."""
 
 
 @dataclass
@@ -52,28 +57,45 @@ class Runner:
         approve_plan: bool | None = None,
         thread_id: str | None = None,
         on_update: UpdateHook | None = None,
+        timeout_seconds: float | None = None,
     ) -> Step:
         thread_id = thread_id or uuid.uuid4().hex[:12]
         payload: dict[str, Any] = {"raw_request": request}
         if approve_plan is not None:
             payload["approve_plan"] = approve_plan
-        return self._drive(payload, thread_id, on_update)
+        return self._drive(payload, thread_id, on_update, timeout_seconds)
 
-    def resume(self, thread_id: str, value: Any, *, on_update: UpdateHook | None = None) -> Step:
+    def resume(
+        self,
+        thread_id: str,
+        value: Any,
+        *,
+        on_update: UpdateHook | None = None,
+        timeout_seconds: float | None = None,
+    ) -> Step:
         if not self.is_paused(thread_id):
             raise ValueError(f"run {thread_id} is not waiting for input")
-        return self._drive(Command(resume=value), thread_id, on_update)
+        return self._drive(Command(resume=value), thread_id, on_update, timeout_seconds)
 
     def is_paused(self, thread_id: str) -> bool:
         snapshot = self.graph.get_state(self._config(thread_id))
         return bool(snapshot.interrupts)
 
-    def _drive(self, payload: Any, thread_id: str, on_update: UpdateHook | None) -> Step:
+    def _drive(
+        self,
+        payload: Any,
+        thread_id: str,
+        on_update: UpdateHook | None,
+        timeout_seconds: float | None = None,
+    ) -> Step:
         config = self._config(thread_id)
+        deadline = time.monotonic() + timeout_seconds if timeout_seconds else None
         for chunk in self.graph.stream(payload, config, stream_mode="updates"):
             for node, update in chunk.items():
                 if node != "__interrupt__" and on_update and isinstance(update, dict):
                     on_update(node, update)
+            if deadline is not None and time.monotonic() > deadline:
+                raise RunTimeout(f"run {thread_id} passed its {timeout_seconds:.0f}s limit")
         snapshot = self.graph.get_state(config)
         state = dict(snapshot.values)
         if snapshot.interrupts:

@@ -369,6 +369,9 @@ class HiringOutlook(BaseModel):
 
 
 class RunNotes(BaseModel):
+    data_source: str = Field(
+        default="live", description="'live' or 'offline (synthetic test data)'"
+    )
     questions_and_answers: list[QA] = Field(default_factory=list)
     postings_fetched: int = 0
     postings_analysed: int = 0

@@ -170,6 +170,8 @@ def direct_search(plan: SearchPlan, run_id: str) -> dict[str, Any]:
         windows.append(f"company boards: {len(boards.postings)} postings")
     except SourceError as exc:
         errors.append(str(exc))
+    if get_settings().offline:
+        windows = [f"OFFLINE synthetic data, not live: {w}" for w in windows]
     return {"postings": postings, "search_windows": windows, "errors": errors}
 
 

@@ -73,7 +73,7 @@ def _job(rng, idx, *, title, city, state, country, skills, pay):
         "job_id": f"synthetic-{country}-{idx:04d}",
         "job_title": title,
         "employer_name": f"Synthetic {rng.choice(SECTORS)} Co {rng.randint(1, 25):02d}",
-        "job_publisher": rng.choice(["LinkedIn", "Indeed", "Naukri", "Company site"]),
+        "job_publisher": f"Synthetic board {rng.randint(1, 4)}",
         "job_employment_type": "FULLTIME",
         "job_apply_link": f"https://example.com/jobs/{country}/{idx}",
         "job_description": (

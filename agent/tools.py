@@ -123,6 +123,8 @@ def _command(
             }
         )
     assert result is not None
+    if any(note.startswith("offline") for note in result.notes) or get_settings().offline:
+        window = f"OFFLINE synthetic data, not live: {window}"
     return Command(
         update={
             "postings": result.postings,

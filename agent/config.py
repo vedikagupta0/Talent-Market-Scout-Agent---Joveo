@@ -48,8 +48,19 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=60.0, ge=5, le=300)
     llm_max_wait_seconds: float = Field(default=45.0, ge=0, le=600)
     llm_cache: bool = False
-    llm_batch_token_budget: int = Field(default=4500, ge=1000, le=100_000)
+    llm_batch_token_budget: int = Field(default=3500, ge=1000, le=100_000)
     llm_parallel_batches: int = Field(default=2, ge=1, le=16)
+    # Free tier limits per model, as provider=limit pairs. The pool paces calls to fit.
+    llm_tokens_per_minute: str = "groq=7500,google_genai=200000"
+    llm_requests_per_minute: str = "groq=28,google_genai=8"
+
+    def provider_limits(self, field_value: str) -> dict[str, int]:
+        limits = {}
+        for part in field_value.split(","):
+            name, _, value = part.partition("=")
+            if name.strip() and value.strip().isdigit():
+                limits[name.strip()] = int(value)
+        return limits
 
     default_days: int = Field(default=7, ge=1, le=30)
     default_target_postings: int = Field(default=120, ge=20, le=500)

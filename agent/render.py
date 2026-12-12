@@ -18,6 +18,12 @@ def brief_to_markdown(brief: MarketBrief, stats: MarketStats | None = None) -> s
     add = lines.append
     add(f"# Talent market brief: {brief.role}, {brief.location}")
     add("")
+    if brief.run_notes.data_source != "live":
+        add(
+            "> **OFFLINE DEMO.** Built from synthetic test postings, not real job data. "
+            "Every employer and link below is invented. Run without `--offline` for a real brief."
+        )
+        add("")
     add(
         f"_Generated {brief.generated_at:%d %b %Y %H:%M} UTC from "
         f"{brief.run_notes.postings_analysed} analysed job postings._"
@@ -109,6 +115,7 @@ def brief_to_markdown(brief: MarketBrief, stats: MarketStats | None = None) -> s
         for qa in notes.questions_and_answers:
             add(f"- {qa.question} **{qa.answer}**")
         add("")
+    add(f"- Data source: {notes.data_source}")
     add(f"- Search passes: {notes.fetch_attempts}")
     for window in notes.search_windows:
         add(f"  - {window}")
@@ -128,6 +135,9 @@ def brief_to_markdown(brief: MarketBrief, stats: MarketStats | None = None) -> s
         add("## Evidence")
         add("")
         shown = brief.evidence[:EVIDENCE_ROWS]
+        if brief.run_notes.data_source != "live":
+            add("_Synthetic postings from the offline test data._")
+            add("")
         add(
             f"Newest {len(shown)} of {len(brief.evidence)} relevant postings. "
             "The JSON brief lists all of them with the ids each insight cites."

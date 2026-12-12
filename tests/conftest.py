@@ -19,3 +19,21 @@ def jsearch_payload() -> dict:
 
 def mock_client(handler) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_settings():
+    """The CLI writes options into os.environ; undo that after every test."""
+    import os
+
+    from agent.config import get_settings
+
+    saved = {name: os.environ.get(name) for name in ("OFFLINE", "MAX_POSTINGS")}
+    get_settings.cache_clear()
+    yield
+    for name, value in saved.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    get_settings.cache_clear()

@@ -21,6 +21,7 @@ import logging
 import re
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -63,7 +64,28 @@ class PoolEntry:
     model: str
     cooldown_until: float = 0.0
     disabled: str | None = None
+    tpm: int | None = None
+    rpm: int | None = None
+    usage: deque[tuple[float, int]] = field(default_factory=deque, repr=False)
     _client: BaseChatModel | None = field(default=None, repr=False)
+
+    def free_at(self, now: float, tokens: int) -> float:
+        """Earliest time this model can take a call of `tokens` within its minute limits."""
+        while self.usage and now - self.usage[0][0] >= 60:
+            self.usage.popleft()
+        if self.tpm is not None and tokens > self.tpm:
+            return float("inf")  # never fits this model
+        ready = now
+        if self.rpm is not None and len(self.usage) >= self.rpm:
+            ready = max(ready, self.usage[len(self.usage) - self.rpm][0] + 60)
+        if self.tpm is not None:
+            used = sum(t for _, t in self.usage)
+            for stamp, spent in self.usage:
+                if used + tokens <= self.tpm:
+                    break
+                used -= spent
+                ready = max(ready, stamp + 60)
+        return max(ready, self.cooldown_until)
 
     @property
     def label(self) -> str:
@@ -138,6 +160,14 @@ def default_factory(settings: Settings) -> ModelFactory:
     return make
 
 
+OUTPUT_ALLOWANCE = 1200
+
+
+def estimate_call_tokens(messages: Sequence[BaseMessage]) -> int:
+    """Rough tokens for a call: input text plus room for the reply."""
+    return sum(len(str(m.content)) for m in messages) // 4 + OUTPUT_ALLOWANCE
+
+
 def _messages_key(task: str, schema: type[BaseModel], messages: Sequence[BaseMessage]) -> str:
     return DiskCache.make_key(task, schema.__name__, [(m.type, str(m.content)) for m in messages])
 
@@ -149,6 +179,8 @@ class LLMPool:
         factory: ModelFactory,
         *,
         missing_keys: set[str] | None = None,
+        tokens_per_minute: dict[str, int] | None = None,
+        requests_per_minute: dict[str, int] | None = None,
         cache: DiskCache | None = None,
         max_wait_seconds: float = 45.0,
         clock: Callable[[], float] = time.monotonic,
@@ -158,6 +190,8 @@ class LLMPool:
         for entry in self.entries:
             if entry.provider in (missing_keys or set()):
                 entry.disabled = "no API key configured"
+            entry.tpm = (tokens_per_minute or {}).get(entry.provider)
+            entry.rpm = (requests_per_minute or {}).get(entry.provider)
         self.factory = factory
         self.cache = cache
         self.max_wait_seconds = max_wait_seconds
@@ -204,7 +238,24 @@ class LLMPool:
                 entry.cooldown_until = now + TRANSIENT_COOLDOWN
         return kind
 
-    def _run(self, task: str, call: Callable[[BaseChatModel], T]) -> tuple[T, str]:
+    def _claim(self, fresh: list[PoolEntry], tokens: int) -> tuple[PoolEntry | None, float]:
+        """Reserve the first model with room for this call, or say how long to wait."""
+        with self._lock:
+            now = self._clock()
+            soonest = float("inf")
+            for entry in fresh:
+                if entry.disabled is not None:
+                    continue
+                free = entry.free_at(now, tokens)
+                if free <= now:
+                    entry.usage.append((now, tokens))
+                    return entry, 0.0
+                soonest = min(soonest, free)
+            return None, soonest - now
+
+    def _run(
+        self, task: str, call: Callable[[BaseChatModel], T], tokens: int = OUTPUT_ALLOWANCE
+    ) -> tuple[T, str]:
         attempts: list[str] = []
         tries: dict[str, int] = {}
         started = self._clock()
@@ -215,38 +266,34 @@ class LLMPool:
             if not fresh:
                 skipped = [f"{e.label}: {e.disabled}" for e in self.entries if e.disabled]
                 raise AllModelsFailed(task, attempts + skipped)
-            ready = [e for e in fresh if e.cooldown_until <= now]
-            if not ready:
-                wait = min(e.cooldown_until for e in fresh) - now
-                if (now - started) + wait > self.max_wait_seconds:
-                    raise AllModelsFailed(task, attempts + [f"all models cooling down {wait:.0f}s"])
-                log.info("%s: all models cooling down, waiting %.1fs", task, wait)
-                self._sleep(wait)
-                continue
-            for entry in ready:
-                # An earlier failure in this round may have disabled this provider.
-                if entry.disabled is not None:
-                    continue
-                tries[entry.label] = tries.get(entry.label, 0) + 1
-                try:
-                    result = call(self._client(entry))
-                except ContextTooLarge:
-                    raise
-                except Exception as exc:  # noqa: BLE001  every provider error is classified
-                    kind = self._penalise(entry, exc)
-                    if kind is ErrorKind.CONTEXT:
-                        raise ContextTooLarge(
-                            f"{task}: prompt too large for {entry.label}"
-                        ) from exc
-                    note = f"{entry.label}: {kind.value} ({str(exc).splitlines()[0][:120]})"
-                    attempts.append(note)
-                    log.warning("%s failed on %s", task, note)
-                    continue
-                if attempts:
-                    log.info(
-                        "%s succeeded on %s after %d failures", task, entry.label, len(attempts)
+            entry, wait = self._claim(fresh, tokens)
+            if entry is None:
+                if wait == float("inf"):
+                    raise ContextTooLarge(
+                        f"{task}: about {tokens} tokens exceeds every model limit"
                     )
-                return result, entry.label
+                if (now - started) + wait > self.max_wait_seconds:
+                    raise AllModelsFailed(task, attempts + [f"all models busy for {wait:.0f}s"])
+                log.info("%s: all models at their limits, waiting %.1fs", task, wait)
+                self._sleep(max(wait, 0.05))
+                continue
+            tries[entry.label] = tries.get(entry.label, 0) + 1
+            try:
+                result = call(self._client(entry))
+            except ContextTooLarge:
+                raise
+            except Exception as exc:  # noqa: BLE001  every provider error is classified
+                kind = self._penalise(entry, exc)
+                if kind is ErrorKind.CONTEXT:
+                    raise ContextTooLarge(f"{task}: prompt too large for {entry.label}") from exc
+                note = f"{entry.label}: {kind.value} ({str(exc).splitlines()[0][:120]})"
+                attempts.append(note)
+                # Rotation is normal on free tiers; only a total failure is a warning.
+                log.info("%s moved on from %s", task, note)
+                continue
+            if attempts:
+                log.info("%s succeeded on %s after %d failures", task, entry.label, len(attempts))
+            return result, entry.label
 
     # public calls
 
@@ -294,7 +341,7 @@ class LLMPool:
                 ]
             raise MalformedOutput(f"{schema.__name__} not returned: {problem}")
 
-        value, label = self._run(task, call)
+        value, label = self._run(task, call, estimate_call_tokens(messages))
         if use_cache and self.cache is not None:
             self.cache.set("llm", key, {"model": label, "value": value.model_dump(mode="json")})
         return value, label
@@ -313,7 +360,7 @@ class LLMPool:
                 raise MalformedOutput(f"invalid tool call {bad.get('name')}: {bad.get('error')}")
             return reply
 
-        return self._run(task, call)
+        return self._run(task, call, estimate_call_tokens(messages))
 
 
 def build_pool(settings: Settings, factory: ModelFactory | None = None) -> LLMPool:
@@ -327,6 +374,8 @@ def build_pool(settings: Settings, factory: ModelFactory | None = None) -> LLMPo
         models,
         factory or default_factory(settings),
         missing_keys=missing,
+        tokens_per_minute=settings.provider_limits(settings.llm_tokens_per_minute),
+        requests_per_minute=settings.provider_limits(settings.llm_requests_per_minute),
         cache=cache,
         max_wait_seconds=settings.llm_max_wait_seconds,
     )
