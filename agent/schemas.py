@@ -379,6 +379,19 @@ class RunNotes(BaseModel):
     models_used: list[str] = Field(default_factory=list)
 
 
+class EvidencePosting(BaseModel):
+    """A posting behind the numbers, so every figure can be traced to its source."""
+
+    id: str
+    title: str
+    company: str | None = None
+    location: str | None = None
+    posted: datetime | None = None
+    url: str | None = None
+    source: str
+    publisher: str | None = None
+
+
 class MarketBrief(BaseModel):
     role: str
     location: str
@@ -388,3 +401,4 @@ class MarketBrief(BaseModel):
     recommendations: Recommendations
     outlook: HiringOutlook
     run_notes: RunNotes
+    evidence: list[EvidencePosting] = Field(default_factory=list)

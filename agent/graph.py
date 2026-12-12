@@ -5,9 +5,9 @@
                  no -> clarify (pause)          cancelled -> END         tools  |
                         -> intake                                          |    |
                                                                            +----+
-    fetch_agent -> screen --(enough postings?)--> analyse ...
-                     |
-                     too few, retries left -> broaden -> start_fetch
+    fetch_agent -> screen --(enough postings?)--> analyse_batch x N (Send) -> aggregate
+                     |                                                         |
+                     too few, retries left -> broaden -> start_fetch   write_brief -> render -> END
 
 Routing decisions live in small functions next to their nodes, so each edge
 can be read and tested on its own.
@@ -23,11 +23,12 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 
 from agent import schemas
+from agent.nodes.analyse import after_screen, aggregate_node, analyse_batch_node
+from agent.nodes.brief import render_node, write_brief_node
 from agent.nodes.fetch import (
     broaden_node,
     fetch_agent_node,
     route_after_agent,
-    route_after_screen,
     screen_node,
     start_fetch_node,
 )
@@ -59,6 +60,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_node("tools", ToolNode(JOB_TOOLS))
     graph.add_node("screen", screen_node)
     graph.add_node("broaden", broaden_node)
+    graph.add_node("analyse_batch", analyse_batch_node)
+    graph.add_node("aggregate", aggregate_node)
+    graph.add_node("write_brief", write_brief_node)
+    graph.add_node("render", render_node)
 
     graph.add_edge(START, "intake")
     graph.add_conditional_edges(
@@ -75,10 +80,12 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         "fetch_agent", route_after_agent, {"tools": "tools", "screen": "screen"}
     )
     graph.add_edge("tools", "fetch_agent")
-    # Analysis is added in the next stage; until then enough postings ends the run.
-    graph.add_conditional_edges(
-        "screen", route_after_screen, {"analyse": END, "broaden": "broaden"}
-    )
+    # Second decision: broaden, or fan out one Send per analysis batch.
+    graph.add_conditional_edges("screen", after_screen, ["broaden", "analyse_batch", "aggregate"])
     graph.add_edge("broaden", "start_fetch")
+    graph.add_edge("analyse_batch", "aggregate")
+    graph.add_edge("aggregate", "write_brief")
+    graph.add_edge("write_brief", "render")
+    graph.add_edge("render", END)
 
     return graph.compile(checkpointer=checkpointer or InMemorySaver(serde=checkpoint_serializer()))

@@ -174,6 +174,13 @@ def decide_outlook(stats: MarketStats) -> OutlookDecision:
     facts = f"{weekly} relevant postings in the last 7 days from {employers} employers" + (
         f", {pct(senior_share)} senior or lead" if senior_total else ""
     )
+    if stats.postings_relevant < MEDIUM_MIN_POSTINGS:
+        # Too little evidence either way: few postings can mean low demand or scarce talent.
+        return OutlookDecision(
+            Outlook.COMPETITIVE,
+            f"only {stats.postings_relevant} relevant postings, too few to judge demand, so the "
+            "neutral outlook is used",
+        )
     if weekly >= DEMAND_HIGH_PER_WEEK and senior_share >= SENIOR_SHARE_HARD:
         return OutlookDecision(Outlook.HARD_TO_FILL, facts)
     if weekly >= DEMAND_HIGH_PER_WEEK or (

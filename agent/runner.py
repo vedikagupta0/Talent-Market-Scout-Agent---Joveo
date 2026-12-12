@@ -14,6 +14,7 @@ from typing import Any, Literal
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
+from agent.config import get_settings
 from agent.graph import build_graph
 
 UpdateHook = Callable[[str, dict[str, Any]], None]
@@ -37,7 +38,12 @@ class Runner:
         self.graph = graph or build_graph()
 
     def _config(self, thread_id: str) -> dict[str, Any]:
-        return {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
+        return {
+            "configurable": {"thread_id": thread_id},
+            "recursion_limit": RECURSION_LIMIT,
+            # Analysis batches run in parallel, but only a few at once to respect rate limits.
+            "max_concurrency": get_settings().llm_parallel_batches,
+        }
 
     def start(
         self,

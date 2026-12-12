@@ -103,7 +103,9 @@ def _stats(n, *, senior=False, days_ago=1):
 
 
 def test_outlook_rules():
-    assert decide_outlook(_stats(5)).label is Outlook.FAVOURABLE
+    thin = decide_outlook(_stats(5))
+    assert thin.label is Outlook.COMPETITIVE and "too few to judge" in thin.basis
+    assert decide_outlook(_stats(20, days_ago=20)).label is Outlook.FAVOURABLE
     assert decide_outlook(_stats(30)).label is Outlook.COMPETITIVE
     assert decide_outlook(_stats(50)).label is Outlook.COMPETITIVE
     assert decide_outlook(_stats(50, senior=True)).label is Outlook.HARD_TO_FILL

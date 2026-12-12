@@ -21,7 +21,11 @@ candidate_ids      postings that pass the title and date screen, newest first
 search_windows     human readable log of each search pass
 batch_results      outputs of parallel analysis batches, appended
 stats              all numbers in the brief, computed in Python
+insight_drafts     findings with numbers and confidence fixed by Python
+outlook_label      hiring outlook chosen by rule
+outlook_basis      the facts behind the outlook
 brief              final structured output
+brief_markdown     the same brief rendered for people
 assumptions        defaults the agent applied, shown in run notes
 errors             recoverable failures, shown in run notes
 models_used        which pool model served each LLM call
@@ -39,8 +43,10 @@ from agent.schemas import (
     QA,
     BatchAnalysis,
     HiringRequest,
+    InsightDraft,
     MarketBrief,
     MarketStats,
+    Outlook,
     Posting,
     SearchPlan,
 )
@@ -92,7 +98,11 @@ class ScoutState(TypedDict, total=False):
     search_windows: Annotated[list[str], operator.add]
     batch_results: Annotated[list[BatchAnalysis], operator.add]
     stats: MarketStats
+    insight_drafts: list[InsightDraft]
+    outlook_label: Outlook
+    outlook_basis: str
     brief: MarketBrief
+    brief_markdown: str
     assumptions: Annotated[list[str], merge_unique]
     errors: Annotated[list[str], operator.add]
     models_used: Annotated[list[str], merge_unique]

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     llm_max_wait_seconds: float = Field(default=45.0, ge=0, le=600)
     llm_cache: bool = False
     llm_batch_token_budget: int = Field(default=4500, ge=1000, le=100_000)
+    llm_parallel_batches: int = Field(default=2, ge=1, le=16)
 
     default_days: int = Field(default=7, ge=1, le=30)
     default_target_postings: int = Field(default=120, ge=20, le=500)

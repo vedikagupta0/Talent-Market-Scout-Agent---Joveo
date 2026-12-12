@@ -169,14 +169,14 @@ def test_plan_approval_edit_is_validated_and_clamped(fake):
     plan = done.state["search_plan"]
     assert plan.title_variants == ["Data Analyst", "BI Analyst", "MIS Analyst"]
     assert plan.max_days_old == 14
-    assert "edited by the user" in done.state["assumptions"][-1]
+    assert any("edited by the user" in a for a in done.state["assumptions"])
 
 
 def test_plan_approval_bad_edit_keeps_plan(fake):
     runner, step = _to_approval(fake)
     done = runner.resume(step.thread_id, {"action": "edit", "plan": {"title_variants": []}})
     assert done.state["search_plan"].title_variants == ["Data Analyst", "Business Data Analyst"]
-    assert "Plan edit ignored" in done.state["assumptions"][-1]
+    assert any("Plan edit ignored" in a for a in done.state["assumptions"])
 
 
 def test_plan_approval_cancel(fake):

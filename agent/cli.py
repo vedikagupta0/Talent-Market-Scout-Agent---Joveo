@@ -9,8 +9,12 @@ Usage
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import sys
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from agent.logging_setup import setup_logging
@@ -74,11 +78,25 @@ def _answer_plan(pause: dict[str, Any]) -> dict[str, Any]:
     return {"action": "approve"}
 
 
+def save_brief(state: dict[str, Any], root: Path) -> Path:
+    """Write brief.json, brief.md and the questions asked into a folder for this run."""
+    brief = state["brief"]
+    slug = re.sub(r"[^a-z0-9]+", "_", f"{brief.role} {brief.location}".lower()).strip("_")
+    folder = root / f"{datetime.now():%Y%m%d_%H%M%S}_{slug}"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "brief.json").write_text(brief.model_dump_json(indent=2), encoding="utf-8")
+    (folder / "brief.md").write_text(state["brief_markdown"], encoding="utf-8")
+    questions = [qa.model_dump() for qa in state.get("clarifications", [])]
+    (folder / "questions.json").write_text(json.dumps(questions, indent=2), encoding="utf-8")
+    return folder
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Talent Market Scout Agent")
     parser.add_argument("request", nargs="?", help='Hiring request, e.g. "Data Analyst, Bangalore"')
     parser.add_argument("--no-approve", action="store_true", help="skip the plan approval pause")
     parser.add_argument("--offline", action="store_true", help="use recorded synthetic data")
+    parser.add_argument("--out", default="runs", help="folder for saved briefs")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -100,16 +118,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nStopped: {step.error}")
         return 1
     state = step.state
-    print(
-        f"\nRun finished: {len(state.get('candidate_ids', []))} postings ready for analysis "
-        f"after {state.get('fetch_attempts', 0)} search pass(es)."
-    )
-    for line in state.get("search_windows", []):
-        print(f"  {line}")
-    for error in state.get("errors", []):
-        print(f"  error: {error}")
-    if step.state.get("assumptions"):
-        print("Assumptions: " + "; ".join(step.state["assumptions"]))
+    if state.get("brief") is None:
+        print("\nRun finished without a brief.")
+        return 1
+    folder = save_brief(state, Path(args.out))
+    print("\n" + state["brief_markdown"].split("## Insights")[0].strip())
+    print(f"\nBrief saved to {folder / 'brief.md'} and {folder / 'brief.json'}")
     return 0
 
 
